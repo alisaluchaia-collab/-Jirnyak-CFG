@@ -1,0 +1,29 @@
+name: Publish APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download APK
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          workflow: build.yml
+          workflow_conclusion: success
+          name: Jirnyak-CFG-APK
+          path: apk
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0
+          name: Jirnyak CFG v1.0
+          files: apk/app-debug.apk
+          fail_on_unmatched_files: true
