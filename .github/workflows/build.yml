@@ -17,9 +17,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android
-        uses: android-actions/setup-android@v3
+      - name: Check Java
+        run: java -version
 
-      - name: Build
-        run: |
-          echo "Android build environment ready"
+      - name: Build status
+        run: echo "Build environment ready"
