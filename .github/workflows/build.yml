@@ -1,4 +1,5 @@
-name: Android APK Build
+
+name: Standoff2 APK Build
 
 on:
   workflow_dispatch:
@@ -7,18 +8,162 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup JDK
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Check Java
-        run: java -version
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
-      - name: Build status
-        run: echo "Build environment ready"
+      - name: Install Android SDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Create Android project
+        run: |
+          mkdir -p app/src/main/java/com/jirnyak/cfg
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Standoff2ModMenu"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.jirnyak.cfg'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.jirnyak.cfg'
+                  minSdk 23
+                  targetSdk 28
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="Jirnyak CFG">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/jirnyak/cfg/MainActivity.java <<'EOF'
+          package com.jirnyak.cfg;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.view.Gravity;
+          import android.widget.*;
+
+          public class MainActivity extends Activity {
+              int blue = Color.rgb(0, 170, 255);
+
+              @Override
+              public void onCreate(Bundle b) {
+                  super.onCreate(b);
+
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(1);
+                  root.setPadding(24, 35, 24, 24);
+                  root.setBackgroundColor(Color.rgb(10, 12, 20));
+
+                  TextView title = new TextView(this);
+                  title.setText("JIRNYAK CFG");
+                  title.setTextColor(blue);
+                  title.setTextSize(30);
+                  title.setGravity(Gravity.CENTER);
+                  root.addView(title);
+
+                  TextView subtitle = new TextView(this);
+                  subtitle.setText("STANDOFF 2 CONTROL PANEL");
+                  subtitle.setTextColor(Color.WHITE);
+                  subtitle.setGravity(Gravity.CENTER);
+                  subtitle.setPadding(0, 10, 0, 30);
+                  root.addView(subtitle);
+
+                  addSwitch(root, "ESP (DEMO)");
+                  addSwitch(root, "AIM ASSIST (DEMO)");
+                  addSwitch(root, "NO RECOIL (DEMO)");
+                  addSwitch(root, "FOV SETTINGS");
+
+                  TextView info = new TextView(this);
+                  info.setText("Standalone demo panel\\nSwitches do not modify the game.");
+                  info.setTextColor(Color.GRAY);
+                  info.setGravity(Gravity.CENTER);
+                  info.setPadding(0, 35, 0, 0);
+                  root.addView(info);
+
+                  ScrollView scroll = new ScrollView(this);
+                  scroll.addView(root);
+                  setContentView(scroll);
+              }
+
+              void addSwitch(LinearLayout root, String name) {
+                  Switch sw = new Switch(this);
+                  sw.setText(name);
+                  sw.setTextColor(Color.WHITE);
+                  sw.setTextSize(16);
+                  sw.setPadding(10, 18, 10, 18);
+                  sw.setButtonTintList(
+                      android.content.res.ColorStateList.valueOf(blue));
+                  root.addView(sw);
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jirnyak-CFG-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
